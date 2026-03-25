@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Gerador – Painel de Preços</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root {
+    --azul:       #004B8D;
+    --azul-mid:   #1A6BB5;
+    --azul-light: #E8F1FA;
+    --cinza:      #6B7280;
+    --cinza-bg:   #F3F6FA;
+    --borda:      #D1DCE8;
+    --branco:     #FFFFFF;
+    --preto:      #111827;
+    --verde:      #059669;
+    --vermelho:   #DC2626;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'IBM Plex Sans', sans-serif;
+    background: var(--cinza-bg);
+    color: var(--preto);
+    min-height: 100vh;
+  }
+
+  header {
+    background: var(--azul);
+    padding: 18px 32px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    box-shadow: 0 2px 12px rgba(0,0,0,.25);
+  }
+  .hdr-logo { display: flex; flex-direction: column; line-height: 1; }
+  .hdr-logo span:first-child { font-size: .75rem; font-weight: 300; color: #90C4F0; letter-spacing: .08em; }
+  .hdr-logo span:last-child  { font-size: 1.35rem; font-weight: 700; color: #FFFFFF; letter-spacing: -.01em; }
+  .hdr-sep  { width: 1px; height: 36px; background: rgba(255,255,255,.25); margin: 0 6px; }
+  .hdr-sub  { font-size: .82rem; color: #B8D8F5; font-weight: 400; }
+  .hdr-badge {
+    margin-left: auto;
+    background: rgba(255,255,255,.12);
+    border: 1px solid rgba(255,255,255,.22);
+    border-radius: 6px;
+    padding: 4px 12px;
+    font-size: .75rem;
+    color: #cde;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  main { max-width: 960px; margin: 0 auto; padding: 36px 24px 60px; }
+
+  .card {
+    background: var(--branco);
+    border: 1px solid var(--borda);
+    border-radius: 10px;
+    padding: 28px 32px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06);
+  }
+  .card-title {
+    font-size: .7rem;
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--azul);
+    margin-bottom: 18px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--borda);
+  }
+
+  #dropzone {
+    border: 2px dashed var(--borda);
+    border-radius: 10px;
+    padding: 48px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all .2s;
+    background: var(--cinza-bg);
+    position: relative;
+  }
+  #dropzone.hover, #dropzone:hover { border-color: var(--azul-mid); background: var(--azul-light); }
+  #dropzone.loaded { border-color: var(--verde); background: #ECFDF5; }
+  #dropzone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .drop-icon { font-size: 2.4rem; margin-bottom: 10px; }
+  .drop-text  { font-size: .95rem; font-weight: 500; }
+  .drop-sub   { font-size: .78rem; color: var(--cinza); margin-top: 4px; }
+  .drop-file  { font-size: .85rem; font-weight: 600; color: var(--verde); margin-top: 10px; font-family: 'IBM Plex Mono', monospace; }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .form-full  { grid-column: 1 / -1; }
+  label { display: block; font-size: .72rem; font-weight: 600; color: var(--cinza); text-transform: uppercase; letter-spacing: .09em; margin-bottom: 6px; }
+  input[type=text] {
+    width: 100%; padding: 9px 12px;
+    border: 1px solid var(--borda); border-radius: 6px;
+    font-family: 'IBM Plex Sans', sans-serif; font-size: .88rem; color: var(--preto);
+    background: var(--branco); transition: border-color .15s, box-shadow .15s;
+  }
+  input[type=text]:focus { outline: none; border-color: var(--azul-mid); box-shadow: 0 0 0 3px rgba(26,107,181,.15); }
+  .hint { font-size: .72rem; color: var(--cinza); margin-top: 5px; }
+
+  .year-group { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .year-chip {
+    display: flex; align-items: center; gap: 6px;
+    padding: 5px 12px; border-radius: 20px;
+    border: 1px solid var(--borda); cursor: pointer;
+    font-size: .82rem; font-weight: 500; color: var(--cinza);
+    transition: all .15s; user-select: none;
+  }
+  .year-chip input { display: none; }
+  .year-chip.checked { background: var(--azul); border-color: var(--azul); color: #fff; }
+
+  #preview { display: none; }
+  .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 16px; }
+  .stat-box { background: var(--cinza-bg); border: 1px solid var(--borda); border-radius: 8px; padding: 14px 16px; text-align: center; }
+  .stat-lbl { font-size: .65rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--cinza); margin-bottom: 4px; }
+  .stat-val { font-size: 1.3rem; font-weight: 700; color: var(--azul); font-family: 'IBM Plex Mono', monospace; }
+  .records-info { font-size: .82rem; color: var(--cinza); margin-bottom: 12px; }
+  .records-info b { color: var(--preto); }
+
+  #results-table { width: 100%; border-collapse: collapse; font-size: .78rem; }
+  #results-table th { background: var(--azul); color: #fff; padding: 8px 10px; text-align: left; font-size: .67rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+  #results-table td { padding: 7px 10px; border-bottom: 1px solid var(--borda); vertical-align: top; }
+  #results-table tr:hover td { background: var(--azul-light); }
+  .badge { display: inline-block; padding: 1px 7px; border-radius: 20px; font-size: .68rem; font-weight: 600; background: #EFF6FF; color: var(--azul-mid); border: 1px solid #BFDBFE; }
+
+  .btn-generate {
+    width: 100%; padding: 14px;
+    background: var(--azul); color: #fff;
+    border: none; border-radius: 8px;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 1rem; font-weight: 600;
+    cursor: pointer; transition: background .15s;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+  }
+  .btn-generate:hover:not(:disabled) { background: #003870; }
+  .btn-generate:disabled { background: var(--borda); color: var(--cinza); cursor: not-allowed; }
+
+  .btn-limpar {
+    width: 100%; padding: 11px;
+    background: transparent; color: var(--cinza);
+    border: 1.5px solid var(--borda); border-radius: 8px;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: .88rem; font-weight: 500;
+    cursor: pointer; transition: all .15s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    margin-top: 10px;
+  }
+  .btn-limpar:hover { background: #FEF2F2; border-color: #FECACA; color: var(--vermelho); }
+  .btn-limpar:disabled { opacity: .35; cursor: not-allowed; }
+
+  .msg { border-radius: 7px; padding: 12px 16px; font-size: .82rem; margin-bottom: 16px; display: none; }
+  .msg.erro { background: #FEF2F2; border: 1px solid #FECACA; color: var(--vermelho); }
+  .msg.ok   { background: #ECFDF5; border: 1px solid #A7F3D0; color: var(--verde); }
+  .msg.show { display: block; }
+
+  footer { text-align: center; font-size: .73rem; color: var(--cinza); padding: 20px; }
+
+  /* card sem resultado */
+  #cardSemResultado { display: none; }
+  .sem-resultado-aviso {
+    display: flex; align-items: flex-start; gap: 12px;
+    background: #FFFBEB; border: 1px solid #FCD34D;
+    border-radius: 8px; padding: 14px 16px; margin-bottom: 16px;
+    font-size: .82rem; color: #92400E; line-height: 1.5;
+  }
+  .sem-resultado-aviso span { font-size: 1.3rem; flex-shrink: 0; }
+  .sem-resultado-form { display: grid; gap: 12px; }
+  .sem-resultado-form label { font-size: .75rem; font-weight: 600; color: var(--azul); text-transform: uppercase; letter-spacing: .05em; display: block; margin-bottom: 4px; }
+  .sem-resultado-form input { width: 100%; padding: 8px 11px; border: 1.5px solid var(--borda); border-radius: 7px; font-family: inherit; font-size: .85rem; }
+  .sem-resultado-form input:focus { outline: none; border-color: var(--azul-mid); box-shadow: 0 0 0 3px rgba(26,107,181,.15); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hdr-logo">
+    <span>Painel de</span>
+    <span>Preços</span>
+  </div>
+  <div class="hdr-sep"></div>
+  <div class="hdr-sub">Gerador de Relatórios PDF</div>
+  <div class="hdr-badge">dadosabertos.compras.gov.br</div>
+</header>
+
+<main>
+
+  <div class="card">
+    <div class="card-title">① Arquivo de dados</div>
+    <div id="dropzone">
+      <input type="file" id="fileInput" accept=".csv,.json"/>
+      <div class="drop-icon">📂</div>
+      <div class="drop-text">Arraste o arquivo aqui ou clique para selecionar</div>
+      <div class="drop-sub">Formatos aceitos: CSV ou JSON exportado do Painel de Preços</div>
+      <div class="drop-file" id="fileName"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">② Configurações do relatório</div>
+    <div class="form-grid">
+      <div class="form-full">
+        <label>Órgão (exibido no cabeçalho)</label>
+        <input type="text" id="orgao" value="CBTU – STU/REC" placeholder="Ex.: CBTU – STU/REC"/>
+      </div>
+      <div class="form-full">
+        <label>Fonte (rodapé)</label>
+        <input type="text" id="fonte" value="dadosabertos.compras.gov.br"/>
+      </div>
+      <div class="form-full">
+        <label>Filtrar por ano da compra</label>
+        <div class="year-group" id="yearGroup">
+          <em style="font-size:.8rem;color:var(--cinza);font-style:normal;">Carregue um arquivo para ver os anos disponíveis</em>
+        </div>
+        <div class="hint">Deixe todos desmarcados para incluir todos os anos.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="msg erro" id="msgErro"></div>
+  <div class="msg ok"   id="msgOk"></div>
+
+  <!-- card sem resultado -->
+  <div class="card" id="cardSemResultado">
+    <div class="card-title">③ Pesquisa sem retorno</div>
+    <div class="sem-resultado-aviso">
+      <span>⚠️</span>
+      <div>A pesquisa não retornou registros. Informe o <strong>Código CATMAT/CATSER</strong> para que o relatório seja gerado registrando a ausência de resultados. A descrição é opcional.</div>
+    </div>
+    <div class="sem-resultado-form">
+      <div>
+        <label>Código CATMAT / CATSER <span style="color:#DC2626">*</span></label>
+        <input type="text" id="srCatmat" placeholder="Ex.: 612351" style="border-color: var(--azul-mid);"/>
+      </div>
+      <div>
+        <label>Descrição do Item <span style="color:var(--cinza);font-weight:400;text-transform:none;letter-spacing:0">(opcional)</span></label>
+        <input type="text" id="srDescricao" placeholder="Ex.: CARTUCHO DE TINTA PARA PLOTTER..."/>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="preview">
+    <div class="card-title">③ Pré-visualização</div>
+    <div class="stats-row">
+      <div class="stat-box"><div class="stat-lbl">Média</div><div class="stat-val" id="stMedia">–</div></div>
+      <div class="stat-box"><div class="stat-lbl">Mediana</div><div class="stat-val" id="stMediana">–</div></div>
+      <div class="stat-box"><div class="stat-lbl">Menor</div><div class="stat-val" id="stMenor">–</div></div>
+    </div>
+    <div class="records-info" id="recInfo"></div>
+    <table id="results-table">
+      <thead>
+        <tr>
+          <th>#</th><th>Descrição</th><th>Valor Unit.</th><th>Fornecedor</th><th>Órgão</th><th>Data</th><th>Forma</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="card-title">④ Gerar PDF</div>
+    <button class="btn-generate" id="btnGerar" disabled>
+      ⬇&nbsp; Gerar e baixar relatório PDF
+    </button>
+    <button class="btn-limpar" id="btnLimpar" disabled>
+      ↺&nbsp; Limpar e carregar novo arquivo
+    </button>
+  </div>
+
+</main>
+
+<footer>App offline — nenhum dado é enviado para servidores externos.</footer>
+
+<script>
+const { jsPDF } = window.jspdf;
+
+let allRows = [], anos = new Set(), anosAtivos = new Set(), semResultado = false;
+
+const fmtBRL = v => 'R$ ' + v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const fmtData = s => { try { const [y,m,d]=s.split('-'); return `${d}/${m}/${y}`; } catch{ return s||''; } };
+const MODAL = { '5':'Pregão','6':'Pregão Eletrônico','3':'Concorrência','8':'Chamada Pública' };
+
+function parseBRL(s){
+  if(typeof s==='number') return s;
+  return parseFloat((String(s||'0')).replace(/\./g,'').replace(',','.'))||0;
+}
+function mediana(arr){ const s=[...arr].sort((a,b)=>a-b),n=s.length; return n%2===0?(s[n/2-1]+s[n/2])/2:s[Math.floor(n/2)]; }
+
+// Mapeia snake_case (CSV de serviços) → camelCase (padrão interno)
+const FIELD_MAP = {
+  'id_compra':                  'idCompra',
+  'id_item_compra':             'idItemCompra',
+  'forma':                      'forma',
+  'modalidade':                 'modalidade',
+  'criterio_julgamento':        'criterioJulgamento',
+  'numero_item_compra':         'numeroItemCompra',
+  'descricao_item':             'descricaoItem',
+  'codigo_item_catalogo':       'codigoItemCatalogo',
+  'nome_unidade_medida':        'nomeUnidadeFornecimento',
+  'sigla_unidade_medida':       'siglaUnidadeFornecimento',
+  'nome_unidade_fornecimento':  'nomeUnidadeFornecimento',
+  'sigla_unidade_fornecimento': 'siglaUnidadeFornecimento',
+  'quantidade':                 'quantidade',
+  'preco_unitario':             'precoUnitario',
+  'percentual_maior_desconto':  'percentualMaiorDesconto',
+  'ni_fornecedor':              'niFornecedor',
+  'nome_fornecedor':            'nomeFornecedor',
+  'marca':                      'marca',
+  'codigo_uasg':                'codigoUasg',
+  'nome_uasg':                  'nomeUasg',
+  'codigo_municipio':           'codigoMunicipio',
+  'municipio':                  'municipio',
+  'estado':                     'estado',
+  'codigo_orgao':               'codigoOrgao',
+  'nome_orgao':                 'nomeOrgao',
+  'poder':                      'poder',
+  'esfera':                     'esfera',
+  'data_compra':                'dataCompra',
+  'data_hora_atualizacao_compra':'dataHoraAtualizacaoCompra',
+  'data_hora_atualizacao_item': 'dataHoraAtualizacaoItem',
+  'data_resultado':             'dataResultado',
+  'data_hora_atualizacao_uasg': 'dataHoraAtualizacaoUasg',
+};
+
+function normalizeKey(k){ return FIELD_MAP[k.trim()] || k.trim(); }
+
+function parseCSV(text){
+  const lines=text.trim().split('\n'), hdr=lines[0].split(';'), rows=[];
+  for(let i=1;i<lines.length;i++){
+    if(lines[i].startsWith('totalRegistros')) continue;
+    const v=lines[i].split(';');
+    if(v.length<2) continue;
+    const o={};
+    hdr.forEach((h,j)=>{ o[normalizeKey(h)]=v[j]?.trim()||''; });
+    // aceita tanto camelCase quanto snake_case no id
+    if(!o.idCompra && !o.id_compra) continue;
+    rows.push(o);
+  }
+  return rows;
+}
+
+function carregarArquivo(file){
+  const r=new FileReader();
+  r.onload=e=>{
+    try{
+      const text=e.target.result;
+      let parsed=file.name.endsWith('.json') ? JSON.parse(text) : null;
+      let rows=parsed ? (Array.isArray(parsed)?parsed:(parsed.resultado||parsed.data||parsed.items||[])) : parseCSV(text);
+      allRows=rows.filter(r=>parseBRL(r.precoUnitario||'0')>0);
+
+      document.getElementById('dropzone').classList.add('loaded');
+      document.getElementById('fileName').textContent='✓ '+file.name;
+      document.getElementById('btnLimpar').disabled=false;
+
+      if(!allRows.length){
+        // sem resultado — modo especial
+        semResultado=true;
+        document.getElementById('cardSemResultado').style.display='block';
+        document.getElementById('preview').style.display='none';
+        document.getElementById('yearGroup').innerHTML='<em style="font-size:.8rem;color:var(--cinza);font-style:normal;">Sem registros</em>';
+        showOk('Arquivo carregado — pesquisa sem retorno. Preencha o CATMAT e a descrição.');
+        document.getElementById('btnGerar').disabled=false;
+        return;
+      }
+
+      semResultado=false;
+      document.getElementById('cardSemResultado').style.display='none';
+  document.getElementById('srCatmat').value='';
+  document.getElementById('srDescricao').value='';
+  document.getElementById('srCatmat').style.borderColor='';
+      anos=new Set(allRows.map(r=>(r.dataCompra||'').slice(0,4)).filter(Boolean));
+      anosAtivos=new Set(anos);
+      renderYears();
+      renderPreview();
+      showOk(`${allRows.length} registros carregados com sucesso.`);
+      document.getElementById('btnGerar').disabled=false;
+    }catch(err){ showErro('Erro: '+err.message); }
+  };
+  r.readAsText(file,'utf-8');
+}
+
+function renderYears(){
+  const yg=document.getElementById('yearGroup'); yg.innerHTML='';
+  [...anos].sort().forEach(ano=>{
+    const chip=document.createElement('label');
+    chip.className='year-chip checked';
+    chip.innerHTML=`<input type="checkbox" checked value="${ano}"/> ${ano}`;
+    chip.querySelector('input').addEventListener('change',e=>{
+      if(e.target.checked) anosAtivos.add(ano); else anosAtivos.delete(ano);
+      chip.classList.toggle('checked',e.target.checked);
+      renderPreview();
+    });
+    yg.appendChild(chip);
+  });
+}
+
+function getFiltered(){ return anosAtivos.size===0?allRows:allRows.filter(r=>anosAtivos.has((r.dataCompra||'').slice(0,4))); }
+
+function renderPreview(){
+  const rows=getFiltered();
+  document.getElementById('preview').style.display=rows.length?'block':'none';
+  if(!rows.length) return;
+  const precos=rows.map(r=>parseBRL(r.precoUnitario||'0'));
+  document.getElementById('stMedia').textContent=fmtBRL(precos.reduce((a,b)=>a+b,0)/precos.length);
+  document.getElementById('stMediana').textContent=fmtBRL(mediana(precos));
+  document.getElementById('stMenor').textContent=fmtBRL(Math.min(...precos));
+  document.getElementById('recInfo').innerHTML=`<b>${rows.length}</b> registro(s) selecionado(s) de <b>${allRows.length}</b> total`;
+  const tbody=document.getElementById('tableBody'); tbody.innerHTML='';
+  rows.forEach((r,i)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td>${i+1}</td>
+      <td>${(r.descricaoItem||'').substring(0,55)}</td>
+      <td style="font-family:'IBM Plex Mono',monospace;white-space:nowrap">${fmtBRL(parseBRL(r.precoUnitario||'0'))}</td>
+      <td>${r.nomeFornecedor||'–'}</td>
+      <td style="font-size:.72rem">${r.codigoUasg||''} – ${(r.nomeUasg||'').substring(0,28)}</td>
+      <td style="white-space:nowrap">${fmtData(r.dataResultado||r.dataCompra||'')}</td>
+      <td><span class="badge">${r.forma||'–'}</span></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function showErro(m){ const e=document.getElementById('msgErro'); e.textContent=m; e.classList.add('show'); document.getElementById('msgOk').classList.remove('show'); }
+function showOk(m)  { const e=document.getElementById('msgOk');  e.textContent=m; e.classList.add('show'); document.getElementById('msgErro').classList.remove('show'); }
+
+// ── Geração do PDF ────────────────────────────────────────────────────
+function gerarPDF(){
+  if(semResultado){ gerarPDFVazio(); return; }
+  const rows=getFiltered();
+  if(!rows.length){ showErro('Nenhum registro para gerar o PDF.'); return; }
+
+  const orgao  = document.getElementById('orgao').value||'CBTU – STU/REC';
+  const fonte  = document.getElementById('fonte').value||'dadosabertos.compras.gov.br';
+  const dataGer= new Date().toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+
+  const precos = rows.map(r=>parseBRL(r.precoUnitario||'0'));
+  const media  = precos.reduce((a,b)=>a+b,0)/precos.length;
+  const med    = mediana(precos);
+  const menor  = Math.min(...precos);
+
+  const descItem  = (rows[0].descricaoItem||'').trim();
+  const codCatmat = String(rows[0].codigoItemCatalogo||'');
+  const anosStr   = [...new Set(rows.map(r=>(r.dataCompra||'').slice(0,4)).filter(Boolean))].sort().join(', ');
+
+  const doc=new jsPDF({unit:'mm',format:'a4'});
+  const W=210,H=297,M=15,CW=W-2*M;
+
+  const AZUL=[0,75,141], CINZA=[150,150,150], PRETO=[17,24,39];
+  const sf=(f,s,sz)=>{ doc.setFont(f,s); doc.setFontSize(sz); };
+  const sc=c=>doc.setTextColor(...c);
+  let pg=0;
+
+  function rodape(){
+    const y=H-M+2;
+    doc.setDrawColor(...CINZA); doc.setLineWidth(0.3);
+    doc.line(M,y,W-M,y);
+    sf('helvetica','italic',7); sc(CINZA);
+    doc.text(`Relatório gerado dia: ${dataGer}`,W/2,y+4,{align:'center'});
+    doc.text(`Fonte: ${fonte}`,W/2,y+8,{align:'center'});
+  }
+
+  function cabecalho(){
+    sf('helvetica','normal',8); sc(AZUL); doc.text('Painel de',M,M+5);
+    sf('helvetica','bolditalic',16); sc(AZUL); doc.text('Preços',M,M+12);
+    sf('helvetica','bold',11); sc(AZUL); doc.text(orgao,W-M,M+10,{align:'right'});
+    doc.setDrawColor(...CINZA); doc.setLineWidth(0.3);
+    doc.line(M,M+16,W-M,M+16);
+  }
+
+  function novaPage(){ if(pg>0) doc.addPage(); pg++; cabecalho(); rodape(); }
+
+  novaPage();
+  let y=M+22;
+
+  // estatísticas
+  [['MÉDIA',media],['MEDIANA',med],['MENOR',menor]].forEach(([lbl,val],i)=>{
+    const x=M+i*(CW/3)+CW/6;
+    sf('helvetica','normal',7); sc(CINZA); doc.text(lbl,x,y,{align:'center'});
+    sf('helvetica','bold',13); sc(AZUL); doc.text(fmtBRL(val),x,y+8,{align:'center'});
+  });
+  y+=16;
+
+  sf('helvetica','normal',8); sc(CINZA);
+  doc.text(`Quantidade total de registros: ${rows.length}`,M,y); y+=5;
+  doc.text(`Registros apresentados: 1 a ${rows.length}`,M,y); y+=9;
+
+  // filtros
+  sf('helvetica','bold',7.5); sc(AZUL); doc.text('FILTROS APLICADOS',M,y); y+=5;
+
+  // larguras de cada coluna
+  const fW=[32, 108, CW-140];
+  const fXs=[M, M+32, M+140];
+  const fHdrs=['Código Material/Serviço','Descrição','Ano da Compra'];
+  const fVals=[String(codCatmat), String(descItem), String(anosStr)];
+
+  // cabeçalhos das colunas
+  fHdrs.forEach((h,i)=>{ sf('helvetica','bold',7); sc(AZUL); doc.text(h,fXs[i],y); });
+  y+=4;
+
+  // valores com quebra de linha — calcula maior altura necessária
+  sf('helvetica','bold',8); sc(PRETO);
+  const fLinhas=fVals.map((v,i)=>doc.splitTextToSize(v, fW[i]-2));
+  const maxLinhas=Math.max(...fLinhas.map(l=>l.length));
+  fLinhas.forEach((linhas,i)=>{ doc.text(linhas, fXs[i], y); });
+  y += maxLinhas * 4.5 + 6;
+
+  // resultados
+  rows.forEach((r,idx)=>{
+    const preco=parseBRL(r.precoUnitario||'0');
+    const mod=MODAL[String(r.modalidade)]||String(r.modalidade)||'–';
+    const ni=r.niFornecedor||'';
+    const cnpj=ni.length===14?`${ni.slice(0,2)}.${ni.slice(2,5)}.${ni.slice(5,8)}/${ni.slice(8,12)}-${ni.slice(12)}`:ni;
+    const esfera={'E':'Estadual','F':'Federal','M':'Municipal'}[r.esfera]||'';
+    const dataRes=fmtData(r.dataResultado||r.dataCompra||'');
+
+    if(y+60>H-M-18){ novaPage(); y=M+22; }
+
+    // título
+    sf('helvetica','bold',16); sc(PRETO); doc.text(`RESULTADO ${idx+1}`,M,y); y+=8;
+    doc.setDrawColor(220,220,220); doc.setLineWidth(0.2); doc.line(M,y,W-M,y); y+=5;
+
+    // DADOS DA COMPRA
+    sf('helvetica','bold',7.5); sc(AZUL); doc.text('DADOS DA COMPRA',M,y); y+=4;
+
+    const objTexto=`${mod} – ${r.descricaoItem||''}`;
+    const campos=[
+      ['Identificação da Compra', String(r.idCompra||'')],
+      ['Número do Item',          String(r.numeroItemCompra||'')],
+      ['Objeto da Compra',        objTexto],
+      ['Quantidade Ofertada',     String(r.quantidade||'1')],
+      ['Valor Proposto Unitário', '–'],
+      ['Valor Unitário do Item',  fmtBRL(preco)],
+      ['Código do CATMAT',        String(r.codigoItemCatalogo||'')],
+      ['Descrição do Item',       String(r.descricaoItem||'')],
+      ['Descrição Complementar',  String(r.descricaoDetalhadaItem||r.descricaoComplementar||'')],
+      ['Unidade de Fornecimento', String(r.nomeUnidadeFornecimento||r.siglaUnidadeFornecimento||'')],
+      ['Modalidade da Compra',    mod],
+      ['Forma de Compra',         String(r.forma||'')],
+      ['Marca',                   String(r.marca||'')],
+      ['Data do Resultado',       dataRes],
+    ];
+
+    campos.forEach(([k,v])=>{
+      if(y>H-M-20){ novaPage(); y=M+22; }
+      sf('helvetica','normal',7.5);
+      const linhas=doc.splitTextToSize(v, CW-36);
+      const altoBloco=linhas.length*4.8;
+      if(y+altoBloco>H-M-20){ novaPage(); y=M+22; }
+      sf('helvetica','bold',7.5); sc(PRETO); doc.text(k+':',M,y);
+      sf('helvetica','normal',7.5); sc(PRETO); doc.text(linhas,M+36,y);
+      y+=Math.max(5,altoBloco)+0.5;
+    });
+
+    y+=3;
+    if(y>H-M-20){ novaPage(); y=M+22; }
+
+    // DADOS DO FORNECEDOR
+    sf('helvetica','bold',7.5); sc(AZUL); doc.text('DADOS DO FORNECEDOR',M,y); y+=4;
+    [['Nome do Fornecedor',String(r.nomeFornecedor||'')],['CNPJ/CPF',cnpj],['Porte do Fornecedor','']].forEach(([k,v])=>{
+      if(y>H-M-20){ novaPage(); y=M+22; }
+      const linhas=doc.splitTextToSize(v, CW-36);
+      if(y+linhas.length*4.8>H-M-20){ novaPage(); y=M+22; }
+      sf('helvetica','bold',7.5); sc(PRETO); doc.text(k+':',M,y);
+      sf('helvetica','normal',7.5); sc(PRETO); doc.text(linhas,M+36,y);
+      y+=Math.max(5,linhas.length*4.8)+0.5;
+    });
+
+    y+=3;
+    if(y>H-M-20){ novaPage(); y=M+22; }
+
+    // DADOS DO ÓRGÃO
+    sf('helvetica','bold',7.5); sc(AZUL); doc.text('DADOS DO ÓRGÃO',M,y); y+=4;
+    [
+      ['Número da UASG',`${String(r.codigoUasg||'')} – ${String(r.nomeUasg||'')} `],
+      ['Órgão',String(r.nomeOrgao||'')],
+      ['Esfera',esfera],
+    ].forEach(([k,v])=>{
+      if(y>H-M-20){ novaPage(); y=M+22; }
+      const linhas=doc.splitTextToSize(v, CW-36);
+      if(y+linhas.length*4.8>H-M-20){ novaPage(); y=M+22; }
+      sf('helvetica','bold',7.5); sc(PRETO); doc.text(k+':',M,y);
+      sf('helvetica','normal',7.5); sc(PRETO); doc.text(linhas,M+36,y);
+      y+=Math.max(5,linhas.length*4.8)+0.5;
+    });
+
+    y+=4;
+    if(y>H-M-18){ novaPage(); y=M+22; return; }
+    doc.setDrawColor(220,220,220); doc.setLineWidth(0.3); doc.line(M,y,W-M,y); y+=7;
+  });
+
+  const nomeFonte=(document.getElementById('fileInput').files[0]?.name||'relatorio').replace(/\.\w+$/,'');
+  doc.save(nomeFonte+'_relatorio.pdf');
+  showOk('PDF gerado e baixado com sucesso!');
+}
+
+// ── PDF Vazio (sem resultado) ─────────────────────────────────────────────
+function gerarPDFVazio(){
+  const catmat   = document.getElementById('srCatmat').value.trim();
+  if(!catmat){ 
+    document.getElementById('srCatmat').focus();
+    document.getElementById('srCatmat').style.borderColor='#DC2626';
+    showErro('Informe o Código CATMAT/CATSER antes de gerar o relatório.');
+    return;
+  }
+  document.getElementById('srCatmat').style.borderColor='';
+  const descricao= document.getElementById('srDescricao').value.trim() || '';
+  const orgao    = document.getElementById('orgao').value||'CBTU – STU/REC';
+  const fonte    = document.getElementById('fonte').value||'dadosabertos.compras.gov.br';
+  const dataGer  = new Date().toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+
+  const doc=new jsPDF({unit:'mm',format:'a4'});
+  const W=210,H=297,M=15,CW=W-2*M;
+  const AZUL=[0,75,141], CINZA=[150,150,150], PRETO=[17,24,39], AMARELO=[180,130,0];
+  const sf=(f,s,sz)=>{ doc.setFont(f,s); doc.setFontSize(sz); };
+  const sc=c=>doc.setTextColor(...c);
+
+  // cabeçalho
+  sf('helvetica','normal',8); sc(AZUL); doc.text('Painel de',M,M+5);
+  sf('helvetica','bolditalic',16); sc(AZUL); doc.text('Preços',M,M+12);
+  sf('helvetica','bold',11); sc(AZUL); doc.text(orgao,W-M,M+10,{align:'right'});
+  doc.setDrawColor(...CINZA); doc.setLineWidth(0.3);
+  doc.line(M,M+16,W-M,M+16);
+
+  // rodapé
+  const yr=H-M+2;
+  doc.setDrawColor(...CINZA); doc.setLineWidth(0.3); doc.line(M,yr,W-M,yr);
+  sf('helvetica','italic',7); sc(CINZA);
+  doc.text(`Relatório gerado dia: ${dataGer}`,W/2,yr+4,{align:'center'});
+  doc.text(`Fonte: ${fonte}`,W/2,yr+8,{align:'center'});
+
+  let y=M+24;
+
+  // estatísticas zeradas
+  [['MÉDIA','R$ 0,00'],['MEDIANA','R$ 0,00'],['MENOR','R$ 0,00']].forEach(([lbl,val],i)=>{
+    const x=M+i*(CW/3)+CW/6;
+    sf('helvetica','normal',7); sc(CINZA); doc.text(lbl,x,y,{align:'center'});
+    sf('helvetica','bold',13); sc(AZUL); doc.text(val,x,y+8,{align:'center'});
+  });
+  y+=16;
+
+  sf('helvetica','normal',8); sc(CINZA);
+  doc.text('Quantidade total de registros: 0',M,y); y+=5;
+  doc.text('Registros apresentados: 0',M,y); y+=9;
+
+  // filtros
+  sf('helvetica','bold',7.5); sc(AZUL); doc.text('FILTROS APLICADOS',M,y); y+=5;
+  const fHdrs=['Código Material/Serviço','Descrição','Ano da Compra'];
+  const fXs=[M, M+32, M+140];
+  const fW=[32, 108, CW-140];
+  fHdrs.forEach((h,i)=>{ sf('helvetica','bold',7); sc(AZUL); doc.text(h,fXs[i],y); });
+  y+=4;
+  const fVals=[catmat, descricao||'Não informada', '—'];
+  sf('helvetica','bold',8); sc(PRETO);
+  const fLinhas=fVals.map((v,i)=>doc.splitTextToSize(v,fW[i]-2));
+  const maxL=Math.max(...fLinhas.map(l=>l.length));
+  fLinhas.forEach((linhas,i)=>doc.text(linhas,fXs[i],y));
+  y+=maxL*4.5+12;
+
+  // mensagem central de sem resultado
+  doc.setFillColor(255,251,235);
+  doc.roundedRect(M, y, CW, 36, 3, 3, 'F');
+  doc.setDrawColor(220,180,50); doc.setLineWidth(0.6);
+  doc.roundedRect(M, y, CW, 36, 3, 3, 'S');
+
+  sf('helvetica','bold',13); sc(AMARELO);
+  doc.text('Nenhum registro encontrado', W/2, y+10, {align:'center'});
+
+  sf('helvetica','normal',8.5); doc.setTextColor(120,90,0);
+  doc.text('A pesquisa de preços não retornou resultados para o código:', W/2, y+18, {align:'center'});
+
+  sf('helvetica','bold',14); doc.setTextColor(0,75,141);
+  doc.text(catmat, W/2, y+28, {align:'center'});
+
+  if(descricao){
+    sf('helvetica','normal',7.5); doc.setTextColor(120,90,0);
+    const dLines=doc.splitTextToSize(descricao, CW-20);
+    // só mostra 1 linha da descrição para não estourar a caixa
+    doc.text(dLines[0], W/2, y+35, {align:'center'});
+  }
+
+  const nomeArq=`sem_resultado_${catmat.replace(/[^a-z0-9]/gi,'_')}.pdf`;
+  doc.save(nomeArq);
+  showOk('PDF gerado com sucesso!');
+}
+
+// ── Eventos ───────────────────────────────────────────────────────────
+const dz=document.getElementById('dropzone');
+dz.addEventListener('dragover', e=>{ e.preventDefault(); dz.classList.add('hover'); });
+dz.addEventListener('dragleave',()=>dz.classList.remove('hover'));
+dz.addEventListener('drop',e=>{
+  e.preventDefault(); dz.classList.remove('hover');
+  const f=e.dataTransfer.files[0]; if(f) carregarArquivo(f);
+});
+document.getElementById('fileInput').addEventListener('change',e=>{ const f=e.target.files[0]; if(f) carregarArquivo(f); });
+document.getElementById('btnLimpar').addEventListener('click', ()=>{
+  allRows=[]; anos=new Set(); anosAtivos=new Set(); semResultado=false;
+  document.getElementById('cardSemResultado').style.display='none';
+  document.getElementById('srCatmat').value='';
+  document.getElementById('srDescricao').value='';
+  document.getElementById('srCatmat').style.borderColor='';
+  document.getElementById('fileInput').value='';
+  document.getElementById('fileName').textContent='';
+  document.getElementById('dropzone').classList.remove('loaded');
+  document.getElementById('yearGroup').innerHTML='<em style="font-size:.8rem;color:var(--cinza);font-style:normal;">Carregue um arquivo para ver os anos disponíveis</em>';
+  document.getElementById('tableBody').innerHTML='';
+  document.getElementById('recInfo').textContent='';
+  document.getElementById('stMedia').textContent='–';
+  document.getElementById('stMediana').textContent='–';
+  document.getElementById('stMenor').textContent='–';
+  document.getElementById('preview').style.display='none';
+  document.getElementById('btnGerar').disabled=true;
+  document.getElementById('btnLimpar').disabled=true;
+  document.getElementById('msgOk').classList.remove('show');
+  document.getElementById('msgErro').classList.remove('show');
+});
+document.getElementById('btnGerar').addEventListener('click',gerarPDF);
+</script>
+</body>
+</html>
